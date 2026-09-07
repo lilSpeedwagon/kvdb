@@ -35,16 +35,19 @@ impl fmt::Display for Command {
         // TODO: limit output length for long keys/values
         match self {
             Command::Get { key } => {
-                write!(f, "<Get key={}>", key)
+                write!(f, "<Get key={}>", key)?;
+                Ok(())
             },
             Command::Set { key, value } => {
                 let val_str = match value {
                     Value::String { value } => value
                 };
-                write!(f, "<Set key={} value={}>", key, val_str)
+                write!(f, "<Set key={} value={}>", key, val_str)?;
+                Ok(())
             },
             Command::Remove { key } => {
-                write!(f, "<Remove key={}>", key)
+                write!(f, "<Remove key={}>", key)?;
+                Ok(())
             }
         }
     }

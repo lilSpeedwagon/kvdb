@@ -2,7 +2,6 @@ use std::io;
 use std::mem;
 
 use crate::types;
-use crate::types::Deserializable;
 
 // Data size is written as 64-bit bin-endian unsigned integer.
 // This way data passed via disk/network can be correctly interpreted by other clients/servers.
@@ -100,8 +99,8 @@ impl<T: types::Deserializable> types::Deserializable for Vec<T> {
 
         let mut values_buffer = vec![];
         values_buffer.reserve(size);
-        for _ in 1..size {
-            let val: T = Deserializable::deserialize(stream)?;
+        for _ in 0..size {
+            let val: T = types::Deserializable::deserialize(stream)?;
             values_buffer.push(val);
         }
         Ok(values_buffer)
@@ -129,7 +128,7 @@ impl_write_to_stream!(u8, u16, u32, u64, i8, i16, i32, i64, f32, f64);
 impl<T: types::Serializable> types::Serializable for Option<T> {
     fn serialize(&self, stream: &mut dyn io::Write) -> types::Result<()> {
         let expected_size = mem::size_of::<T>() + 1;
-        let mut buffer = vec![];
+        let mut buffer: Vec<u8> = vec![];
         buffer.reserve(expected_size);
         
         let has_value = self.is_some();
@@ -165,7 +164,7 @@ impl types::Serializable for String {
 impl <T: types::Serializable> types::Serializable for Vec<T> {
     fn serialize(&self, stream: &mut dyn io::Write) -> types::Result<()> {
         let expected_size = SIZE_LEN + mem::size_of::<T>() * self.len();
-        let mut buffer = vec![];
+        let mut buffer: Vec<u8> = vec![];
         buffer.reserve(expected_size);
         
         let len = self.len() as u64;
@@ -178,4 +177,91 @@ impl <T: types::Serializable> types::Serializable for Vec<T> {
 
         Ok(())
     }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use types::Serializable;
+    use std::str::FromStr;
+    use super::*;
+
+    fn check_serialize<T>(value: T)
+        where T: types::Serializable,
+              T: types::Deserializable,
+              T: PartialEq,
+              T: std::fmt::Debug {
+        let mut buffer = vec![];
+        value.serialize(&mut buffer).unwrap();
+        let mut reader = std::io::Cursor::new(buffer);
+        let deserialized: T = types::Deserializable::deserialize(&mut reader).unwrap();
+        assert_eq!(value, deserialized);
+    }
+
+    fn check_serialize_opt<T>(value: Option<T>)
+        where T: types::Serializable,
+              T: types::Deserializable,
+              T: PartialEq,
+              T: std::fmt::Debug {
+        let mut buffer = vec![];
+        value.serialize(&mut buffer).unwrap();
+        let mut reader = std::io::Cursor::new(buffer);
+        let deserialized: Option<T> = types::Deserializable::deserialize(&mut reader).unwrap();
+        assert_eq!(value, deserialized);
+    }
+
+    fn check_serialize_vec<T>(value: Vec<T>)
+        where T: types::Serializable,
+              T: types::Deserializable,
+              T: PartialEq,
+              T: std::fmt::Debug {
+        let mut buffer = vec![];
+        value.serialize(&mut buffer).unwrap();
+        let mut reader = std::io::Cursor::new(buffer);
+        let deserialized: Vec<T> = types::Deserializable::deserialize(&mut reader).unwrap();
+        assert_eq!(value, deserialized);
+    }
+
+    /// Check that values of numeric types can be correctly serialized and then deserialized.
+    #[test]
+    fn test_serialize_numeric() {
+        check_serialize(42u8);
+        check_serialize(42u16);
+        check_serialize(42u32);
+        check_serialize(42u64);
+        check_serialize(42i8);
+        check_serialize(42i16);
+        check_serialize(42i32);
+        check_serialize(42i64);
+        check_serialize(42f32);
+        check_serialize(42f64);
+    }
+
+    /// Check that values of string type can be correctly serialized and then deserialized.
+    #[test]
+    fn test_serialize_string() {
+        for value in [String::from_str("").unwrap(), String::from_str("hello").unwrap()] {
+            check_serialize(value);
+        }
+    }
+
+    /// Check that values of string type can be correctly serialized and then deserialized.
+    #[test]
+    fn test_serialize_option() {
+        check_serialize_opt(None::<u8>);
+        check_serialize_opt(None::<String>);
+        check_serialize_opt(None::<Vec<i64>>);
+        check_serialize_opt(Some(42u8));
+        check_serialize_opt(Some(String::from_str("hello").unwrap()));
+        check_serialize_opt(Some(vec![0i64, 42i64]));
+    }
+
+    /// Check that values of string type can be correctly serialized and then deserialized.
+    #[test]
+    fn test_serialize_vector() {
+        check_serialize_vec(Vec::<u32>::new());
+        check_serialize_vec(vec![0u32, 42u32]);
+        check_serialize_vec(vec![String::from_str("hello").unwrap()]);
+    }
+
 }
