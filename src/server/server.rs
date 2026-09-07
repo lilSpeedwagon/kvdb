@@ -51,7 +51,7 @@ fn handle_command(
     timeout: Duration,
 ) -> types::SafeResult<types::CommandResult> {
     let cmd_str = format!("{}", command);
-    log::debug!("Queueing command {} for execution", cmd_str);
+    log::info!("Queueing command {} for execution", cmd_str);
 
     // Send the command to the mpsc queue and attach a callback result receiver channel.
     let (response_sender, response_receiver) = std::sync::mpsc::channel();

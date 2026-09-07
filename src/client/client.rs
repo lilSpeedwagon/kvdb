@@ -28,7 +28,7 @@ impl Client {
     }
 
     fn get_socket(&mut self) -> types::Result<&mut net::TcpStream> {
-        if !self.is_connected() {
+        if !self.socket.is_some() {
             return Err(Box::from(format!("Client socket is not connected")));
         }
         Ok(self.socket.as_mut().unwrap())
@@ -36,8 +36,8 @@ impl Client {
 
     /// Connect to a remote server with the given address.
     pub fn connect(&mut self, host: String, port: u32, timeout: time::Duration) -> types::Result<()> {
-        if self.is_connected() {
-            log::debug!("The client socket is already in use. Reopen at {}:{}", host, port);
+        if self.socket.is_some() {
+            log::debug!("The client socket already was in use. Reopen at {}:{}", host, port);
             self.close()?;
         }
 
@@ -70,10 +70,17 @@ impl Client {
     }
 
     /// Returns `true` if the client is connected to a remote server.
-    /// Note that there is no actual liveness check,
-    /// it just checks if the connection was established previously.
-    pub fn is_connected(&self) -> bool {
-        return self.socket.is_some();
+    pub fn is_connected(&mut self) -> bool {
+        if self.socket.is_some() {
+            // Try to peek some data from the socket (without removing data from buffer).
+            // If it fails with an error, then the socket is closed.
+            let mut buf = vec![0u8, 1];
+            return match self.socket.as_mut().unwrap().peek(&mut buf) {
+                Ok(bytes_available) => bytes_available > 0,
+                Err(_) => false,
+            }
+        }
+        return false;
     }
 
     fn serialize(cmd: types::Command) -> types::Result<Vec<u8>> {
