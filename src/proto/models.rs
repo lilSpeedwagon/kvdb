@@ -67,7 +67,9 @@ impl Serializable for types::Command {
                 let cmd_type = 's' as u8;
                 cmd_type.serialize(stream)?;
                 key.serialize(stream)?;
-                value.serialize(stream)?;
+                match value {
+                    types::Value::String {value} => value.serialize(stream)?,
+                }
             },
             Self::Remove { key } => {
                 let cmd_type = 'r' as u8;

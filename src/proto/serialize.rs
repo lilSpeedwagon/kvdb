@@ -7,6 +7,7 @@ use crate::types;
 // This way data passed via disk/network can be correctly interpreted by other clients/servers.
 type SizeT = u64;
 const SIZE_LEN: usize = mem::size_of::<SizeT>();
+const MAX_ALLOC_SIZE: usize = 1_000_000_000;
 
 
 macro_rules! impl_read_from_stream {
@@ -71,7 +72,21 @@ impl types::Deserializable for String {
         stream.read_exact(&mut size_buffer)?;
         let size = u64::from_be_bytes(size_buffer) as usize;
 
-        // TODO: limit mem allocation for the arbitrary size values
+        if size > MAX_ALLOC_SIZE {
+            log::warn!(
+                "Trying to allocate {} bytes when deserializing a string. Max allowed value size is {}",
+                size,
+                MAX_ALLOC_SIZE,
+            );
+            return Err(
+                Box::new(
+                    io::Error::new(
+                        io::ErrorKind::InvalidData,
+                         format!("Cannot deserialize a string of size {}", size),
+                    )
+                )
+            )
+        }
 
         let mut str_buffer = vec![0u8; size];
         str_buffer.reserve(size);
@@ -96,6 +111,23 @@ impl<T: types::Deserializable> types::Deserializable for Vec<T> {
         let mut size_buffer = [0u8; SIZE_LEN];
         stream.read_exact(&mut size_buffer)?;
         let size = u64::from_be_bytes(size_buffer) as usize;
+
+        let size_in_bytes = size * mem::size_of::<T>();
+        if size_in_bytes > MAX_ALLOC_SIZE {
+            log::warn!(
+                "Trying to allocate {} bytes when deserializing an array. Max allowed value size is {}",
+                size_in_bytes,
+                MAX_ALLOC_SIZE,
+            );
+            return Err(
+                Box::new(
+                    io::Error::new(
+                        io::ErrorKind::InvalidData,
+                         format!("Cannot deserialize an array of size {}", size),
+                    )
+                )
+            )
+        }
 
         let mut values_buffer = vec![];
         values_buffer.reserve(size);
