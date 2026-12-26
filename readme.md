@@ -4,8 +4,40 @@ A simple key-value database based on LSM trees (Redis clone). This is a study pr
 
 ## Local Development
 
-_TBD_
+### Prerequisites
+
+- `cargo`
+
+### Commands
+
+Build the project with all libs and binaries:
+
+```shell
+cargo build
+```
+
+Build a specific binary (e.g. server):
+
+```shell
+cargo build --bin server
+```
+
+Build and run server CLI:
+
+```shell
+cargo run --bin server -- <args>
+```
+
+Build and run client CLI:
+
+```shell
+cargo run --bin client -- <args>
+```
 
 ## Testing
 
-_TBD_
+Run all unit tests with:
+
+```shell
+cargo test
+```

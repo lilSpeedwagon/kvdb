@@ -25,3 +25,6 @@ target
 
 # Other
 .DS_Store
+
+# Data files
+*.kvwal
