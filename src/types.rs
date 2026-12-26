@@ -8,7 +8,7 @@ pub type SafeResult<T> = std::result::Result<T, Box<dyn std::error::Error + Send
 
 pub type Key = String;
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Debug)]
 pub enum Value {
     String { value: String },
 }

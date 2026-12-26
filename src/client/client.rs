@@ -119,7 +119,6 @@ impl Client {
         log::debug!("Sending command {}", cmd);
         let request_data = Self::serialize(cmd)?;
         socket.write(&request_data)?;
-
         let mut reader = io::BufReader::new(socket);
         let mut response = proto::models::Response::deserialize(&mut reader)?;
 

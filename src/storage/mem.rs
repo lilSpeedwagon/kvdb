@@ -2,6 +2,7 @@ use crate::storage::base;
 use crate::types;
 
 
+/// In-memory implementation of key-value storage based on a simple hash map.
 pub struct MemStorage {
     storage: std::collections::HashMap<types::Key, types::Value>,
 }
