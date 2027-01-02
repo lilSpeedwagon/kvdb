@@ -1,9 +1,12 @@
 use std::collections::HashMap;
+use std::io::BufRead;
+use std::io::Read;
 use std::io::Write;
 use std::str::FromStr;
 
 use crate::storage::base;
 use crate::storage::models;
+use crate::types::Deserializable;
 use crate::types::{self, Serializable};
 
 const WAL_DEFAULT_FILE_NAME: &str = "kvdb_wal_1.kvwal";
@@ -38,13 +41,25 @@ impl LsmStorage {
     }
 
     fn restore(storage_path: &std::path::Path) -> types::Result<HashMap<types::Key, types::Value>> {
-        let _reader = Self::open_wal_reader(storage_path)?;
-        if _reader.is_none() {
+        let reader_opt = Self::open_wal_reader(storage_path)?;
+        if reader_opt.is_none() {
             return Ok(HashMap::new());
         }
 
-        let restored_key_values_map: HashMap<types::Key, types::Value> = HashMap::new();
-        // TODO: restore key-values from WAL
+        let mut reader = reader_opt.unwrap();
+        let mut restored_key_values_map: HashMap<types::Key, types::Value> = HashMap::new();
+        while !reader.fill_buf()?.is_empty() {
+            let next_wal_entry = models::WalEntry::deserialize(&mut reader)?;
+            match next_wal_entry {
+                models::WalEntry::SetKey { key, value } => {
+                    restored_key_values_map.insert(key, value);
+                },
+                models::WalEntry::RemoveKey { key } => {
+                    restored_key_values_map.remove(&key);
+                }
+            }
+        }
+
         Ok(restored_key_values_map)
     }
 
