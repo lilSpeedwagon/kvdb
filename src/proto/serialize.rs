@@ -254,6 +254,27 @@ mod tests {
         assert_eq!(value, deserialized);
     }
 
+    fn check_truncated_error<T>(value: T, truncate_size: usize)
+        where T: types::Serializable,
+              T: types::Deserializable {
+        let mut buffer = vec![];
+        value.serialize(&mut buffer).unwrap();
+
+        let trimmed_buffer = &buffer[..buffer.len() - truncate_size];
+        let mut reader = std::io::Cursor::new(trimmed_buffer);
+
+        let result: types::Result<T> = types::Deserializable::deserialize(&mut reader);
+        assert!(result.is_err());
+        let err = result.err().unwrap();
+        let io_error_cast_result = err.downcast::<std::io::Error>();
+        assert!(io_error_cast_result.is_ok());
+        let io_error = io_error_cast_result.unwrap();
+        assert!(
+            io_error.kind() == std::io::ErrorKind::InvalidData ||
+            io_error.kind() == std::io::ErrorKind::UnexpectedEof
+        );
+    }
+
     /// Check that values of numeric types can be correctly serialized and then deserialized.
     #[test]
     fn test_serialize_numeric() {
@@ -296,4 +317,14 @@ mod tests {
         check_serialize_vec(vec![String::from_str("hello").unwrap()]);
     }
 
+    /// Check that a serialized and truncated value cannot be deserialized and causes an IO error.
+    #[test]
+    fn test_deserialize_truncated() {
+        check_truncated_error(42u8, 1);
+        check_truncated_error("hello".to_string(), 2);
+        check_truncated_error(None::<u8>, 1);
+        check_truncated_error(Some(42u8), 1);
+        check_truncated_error(Vec::<u32>::new(), 1);
+        check_truncated_error(vec![0u32, 42u32], 3);
+    }
 }

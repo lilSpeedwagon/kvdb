@@ -49,7 +49,7 @@ impl types::Deserializable for WalEntry {
 
 #[cfg(test)]
 mod tests {
-    use crate::types::{Serializable, Deserializable, Value};
+    use crate::types::{Deserializable, Result, Serializable, Value};
     use super::WalEntry;
 
     fn check_serialize(value: WalEntry) {
@@ -71,5 +71,30 @@ mod tests {
         check_serialize(WalEntry::RemoveKey { key: "key".to_string() });
         check_serialize(WalEntry::RemoveKey { key: "42".to_string() });
         check_serialize(WalEntry::RemoveKey { key: "".to_string() });
+    }
+
+    /// Check that deserialize raises EOF error if a WalEntry is truncated.
+    #[test]
+    fn test_not_enough_bytes() {
+        let value = WalEntry::SetKey {
+            key: "key".to_string(),
+            value: Value::String { value: "value".to_string() },
+        };
+        let mut buffer = vec![];
+        value.serialize(&mut buffer).unwrap();
+
+        let trimmed_buffer = &buffer[..buffer.len() - 2];
+        let mut reader = std::io::Cursor::new(trimmed_buffer);
+
+        let result: Result<WalEntry> = Deserializable::deserialize(&mut reader);
+        assert!(result.is_err());
+        let err = result.err().unwrap();
+        let io_error_cast_result = err.downcast::<std::io::Error>();
+        assert!(io_error_cast_result.is_ok());
+        let io_error = io_error_cast_result.unwrap();
+        assert!(
+            io_error.kind() == std::io::ErrorKind::InvalidData ||
+            io_error.kind() == std::io::ErrorKind::UnexpectedEof
+        );
     }
 }
